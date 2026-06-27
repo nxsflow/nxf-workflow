@@ -22,6 +22,18 @@ skills use **nexus-flow** (`nxf`) as the issue tracker.
 - **mitigate-pr-review-findings** — Work through a review report finding by
   finding: fix it in the code, or record a grounded reason for leaving it.
   Manual only (`/mitigate-pr-review-findings <pasted report>`).
+- **session-handover** — When you wrap up a session, write a short handover
+  note to `.nxf/session-handover.md`. A bundled SessionStart hook loads that
+  note into the next session's context and then clears it, so work resumes
+  exactly where it left off. Self-contained — no other plugin required.
+
+## SessionStart hook
+
+The plugin ships one hook (`hooks/session-start.sh`, registered via
+`hooks/hooks.json`). At the start of every session it prints any pending
+`.nxf/session-handover.md` into context and blanks the file. `.nxf/` is kept
+out of version control automatically (a `.gitignore` with `*` is created on
+first run); handover notes are session-local.
 
 ## Install
 
