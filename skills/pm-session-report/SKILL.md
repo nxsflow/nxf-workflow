@@ -47,7 +47,7 @@ honest about what truly landed.
 > **nexus-flow context:** a closed item is real, verifiable work; an open one with recent
 > activity may be in progress. Use `nxf show <id>` for a specific item's detail. This
 > project tracks everything in nexus-flow (`nxf`), not TodoWrite/markdown — so "does a
-> next-step already exist as an issue?" is answered by searching `nxf list` / `nxf ready`,
+> next-step already exist as an issue?" is answered by searching `nxf list` / `nxf next`,
 > not by guessing.
 
 ## Step 2: Map Recommendations to Existing Issues
@@ -55,7 +55,7 @@ honest about what truly landed.
 For every "next step" you're about to recommend, check whether it's **already filed**:
 
 ```bash
-nxf ready                             # available, unblocked work
+nxf next                              # available, unblocked work
 nxf list --json                       # full open set to grep against
 ```
 

@@ -31,7 +31,6 @@ truth and may have shifted since.
 Don't plan from the report alone. Query the board with nexus-flow:
 
 - `nxf next` — ready items ranked by the active `next` policy; the top is the priority signal.
-- `nxf ready` — the full ready set (open, unblocked, not deferred).
 - `nxf blocked` — items with an open blocker or in a cycle.
 - `nxf list --json` — all items, to grep against.
 - `nxf show <id>` — a candidate's detail (dependencies, notes); for a container item, use
@@ -39,7 +38,7 @@ Don't plan from the report alone. Query the board with nexus-flow:
 
 Establish before choosing:
 
-- The **top of the ranked ready list** (`nxf next`, falling back to `nxf ready`) — the
+- The **top of the ranked ready list** (`nxf next`) — the
   priority signal.
 - Each candidate's **priority**, **type** (a container item — a `project`, labelled _epic_
   under the issue-tracker plugin — vs. a leaf `task`/issue), and whether it's **blocked**.
@@ -49,7 +48,7 @@ Establish before choosing:
 ## Step 2: Choose the next task
 
 Pick the single most sensible next task, weighing: the PM report's recommendations, the
-ranked ready order, priority, what's unblocked, and what a fresh assistant can finish cleanly.
+ranked order, priority, what's unblocked, and what a fresh assistant can finish cleanly.
 
 **Hard rules:**
 
