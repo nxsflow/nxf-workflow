@@ -1,6 +1,6 @@
 ---
 name: pm-session-report
-description: "Write a concise, complete session summary aimed at a (non-engineer) Product Manager: what was accomplished (closed items), unforeseen problems that came up, explicit recommendations for next steps with a note on whether each already exists as an issue, and how the PM can verify the result. Use at the end of a work session or whenever the user asks for a session summary / hand-off / status report for a PM, manager, or stakeholder — including German phrasings like 'fasse die Session zusammen', 'Bericht für den Product Manager', 'PM-Update', 'Statusbericht', 'Übergabe'. Also runnable manually via /pm-session-report."
+description: "Use at the end of a work session, or whenever the user asks for a session summary, hand-off, or status report for a PM/manager/stakeholder — e.g. 'fasse die Session zusammen', 'Bericht für den Product Manager', 'PM-Update', 'Statusbericht', 'Übergabe'. Also runnable manually via /pm-session-report. Writes a concise, non-engineer-readable summary (what landed, what went sideways, what's next and whether it's tracked, how to verify) as a dated Markdown file in this repo's .nxf/session-report/ folder, replying with only a two-line pointer — meant to be copied into a coordinator session to plan the next task (see pm-next-task)."
 ---
 
 # PM Session Report
@@ -20,8 +20,10 @@ filler, never cut a real outcome, problem, or recommendation. Prefer tight bulle
 paragraphs. If a section is genuinely empty (e.g. no surprises came up), say so in one
 line rather than omitting it.
 
-The report is rendered **into the chat as Markdown** — do not write it to a file unless the
-user explicitly asks.
+The report is **always written to a Markdown file** in this repo (see Step 4) — it is not
+rendered into the chat. This is what makes it a hand-off artifact: the file path is the thing
+the user copies into a different (coordinator) session to plan the next task with
+`pm-next-task`.
 
 ## Step 1: Gather the Ground Truth
 
@@ -114,9 +116,39 @@ for an app, the dev server URL for a web app, or the CLI invocation for a tool):
 - For each closed item, give the _one_ thing the PM can look at to believe it's done.
 ```
 
-## Step 4: Final Pass
+## Step 4: Write the report and reply
 
-Before sending, self-check:
+Write the assembled report (Step 3's full structure) to a dated Markdown file — do **not**
+paste the full report into the chat.
+
+- **Folder (fixed):** `{project_root}/.nxf/session-report/`. This is at the PROJECT ROOT, not
+  relative to this skill file — same root as `.nxf/session-handover.md`. Create it if
+  missing, and make sure `{project_root}/.nxf/.gitignore` exists with contents `*` (create it
+  if missing, in case the SessionStart hook hasn't run yet this session).
+- **Filename:** dated, e.g. `` `date +%Y-%m-%d-%H%M%S`.md `` — timestamped so repeated runs
+  in the same session never collide.
+- **Content:** the full report from Step 3, verbatim.
+
+Before replying, invoke the `pm-work-status` skill to resolve whether this repo has an
+active tracked work order (same procedure `review-pr` uses). If one resolves and this
+session's closed items (Step 1) belong to it, log a `pm_report` event: status `REPORTED`,
+summary the TL;DR, one line. If *every* item belonging to that work order is now closed,
+immediately log a second event, `done`, status `DONE`, summary `"All items closed"`. If no
+work order resolves (ad hoc report outside nxf tracking), skip logging.
+
+Then reply to the caller with **exactly two lines** — nothing else:
+
+```
+<TL;DR — the one-line headline / most important outcome>
+Report: <absolute path to the file just written>
+```
+
+The user copies that path and pastes it into a central coordinator session to plan the next
+task with `pm-next-task`.
+
+## Step 5: Final Pass
+
+Before writing the file, self-check the drafted content:
 
 - **Complete?** Every closed item appears under Work Accomplished; every real follow-up
   appears under Recommended Next Steps with a tracked/not-tracked label.
@@ -124,7 +156,11 @@ Before sending, self-check:
   finished. If a quality gate failed or a test was skipped, the report says so.
 - **PM-readable?** No code, no function names, no jargon a non-engineer would stumble on.
 - **Verifiable?** The "How to Verify" section gives steps the PM can actually perform.
+- **Two-line reply?** The chat response is exactly the TL;DR line + the `Report: <path>`
+  line — the full report lives only in the file.
+- **Status logged?** If this repo has an active tracked work order, `pm-work-status` logged
+  `pm_report` (and `done`, if fully closed) before the reply was sent.
 
-Render the report in the chat. Do **not** trigger the session-close / push workflow as part
-of this skill — summarizing ≠ shipping. If unpushed work exists and the user wants it
-shipped, point them to the workflow in the project's `CLAUDE.md` (or do it only when they ask).
+Do **not** trigger the session-close / push workflow as part of this skill — summarizing ≠
+shipping. If unpushed work exists and the user wants it shipped, point them to the workflow
+in the project's `CLAUDE.md` (or do it only when they ask).
