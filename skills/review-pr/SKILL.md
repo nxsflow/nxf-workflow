@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Run parallel code quality, test quality, and integrity/robustness reviews against local changes or branch diff, using the project's own quality gates as a baseline signal. Works in any codebase (Node, React, Rust, Python, Go, …). Use when the user wants to review their work before committing or creating a PR.
+description: Use when the user wants their local changes or branch diff reviewed before committing or opening a PR — including a fresh session explicitly asked to review someone else's already-pushed work, with no memory of the coding itself. Works in any codebase (Node, React, Rust, Python, Go, …). Runs parallel code-quality, test-quality, and integrity/robustness reviews using the project's own quality gates as a baseline signal, and renders a unified summary in chat. When this repo has a tracked work order (.nxf/status.jsonl, see pm-work-status), also logs the review there and saves the report under .nxf/review/ so mitigate-pr-review-findings can pick it up later without a paste.
 ---
 
 # Review PR
@@ -34,6 +34,20 @@ git log --oneline main..HEAD
 Print to user:
 
 > "Reviewing [uncommitted changes | branch diff against main] — [N] files changed."
+
+## Step 1b: Resolve the tracked work order, if any
+
+You may be a fresh session with no memory of the coding work — e.g. the user explicitly
+asked a different agent to review it. Before running the gates, invoke the `pm-work-status`
+skill to resolve whether this repo has an **active tracked work order** (see that skill's
+"Resolve the active work order" procedure):
+
+- **If one resolves:** log a `review_requested` event for it. That lookup also surfaces the
+  target PR — the most recently created/merged PR for this work order. Cross-check it
+  against what Step 1 detected (branch/diff); they should refer to the same change. Keep
+  the resolved work order id and PR number for Step 5.
+- **If none resolves** (no status log, or nothing active — an ad hoc review outside nxf
+  tracking): skip status logging entirely for this run and proceed exactly as below.
 
 ## Step 2: Run the Project's Quality Gates
 
@@ -168,3 +182,29 @@ After all three agents return, collect their results and present a unified summa
 - This project tracks work in **nexus-flow** (`nxf`), not markdown TODOs. After presenting the
   checklist, offer to file the actionable items as `nxf create --type issue --title "…"` issues
   (do not auto-create them).
+
+## Step 6: Persist the report and log the outcome, if tracked
+
+Skip this step entirely if Step 1b found no active work order — an ad hoc review outside nxf
+tracking stays exactly as rendered in chat, nothing is written to disk.
+
+If Step 1b **did** resolve an active work order:
+
+1. Write the exact Markdown you just rendered in Step 5 (the full summary — table, three
+   sections, Proposed Next Actions) to a dated file: folder (fixed)
+   `{project_root}/.nxf/review/` — create it if missing, and make sure
+   `{project_root}/.nxf/.gitignore` exists with contents `*` (create if missing, same
+   convention as every other `.nxf` subfolder). Filename:
+   `` `date -u +%Y-%m-%dT%H-%M-%SZ`.md ``.
+2. Invoke `pm-work-status` to log a `review_completed` event for the resolved work order:
+   same PR number as the `review_requested` event, `report_path` the absolute path of the
+   file you just wrote, status `MITIGATING` if any Critical/High/Medium findings survived
+   into Proposed Next Actions else `READY TO MERGE`, summary one line — the three grades
+   plus the standout finding, e.g.
+   `"Code B+ / Tests B / Integrity A- — 2 High findings (auth check, missing test)"`.
+
+This is what lets a later, unrelated `mitigate-pr-review-findings` invocation ("mitigate the
+PR review findings", no paste) find this exact report — see that skill and
+`pm-work-status`'s "Find the latest review report" procedure. The chat summary from Step 5
+is unchanged by this — the file is a second copy for cross-session lookup, not a replacement
+for showing the user the result now.

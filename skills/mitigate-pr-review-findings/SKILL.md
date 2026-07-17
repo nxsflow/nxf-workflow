@@ -1,32 +1,42 @@
 ---
 name: mitigate-pr-review-findings
-description: "Manual only (invoke with /mitigate-pr-review-findings <pasted report>). Takes a PR review report — the Code Quality / Test Quality / Integrity & Robustness grades, findings, and Proposed Next Actions produced by the review-pr skill — and works through each finding, either fixing it in the code or recording a reasoned justification for leaving it. Do NOT auto-trigger: run only when the user explicitly invokes the slash command and supplies a report."
-disable-model-invocation: true
+description: "Use whenever the user wants PR review findings acted on — either by pasting a report after /mitigate-pr-review-findings <report>, or just saying 'mitigate the PR review findings' / 'mitigiere die Review Findings' / 'work through the review' with nothing pasted (it then looks up the latest completed review for this repo's active tracked work order via .nxf/status.jsonl — see pm-work-status). Works through each finding — Code Quality / Test Quality / Integrity & Robustness — fixing it in the code or recording a grounded reason for leaving it, then logs the outcome and recommends what to do next."
 ---
 
 # Mitigate PR Review Findings
 
-Take a PR review report the user pasted after the slash command and **resolve every
-finding** in it: fix the issue in the code, or record a clear, honest reason why
-fixing it is not worthwhile. The report is the companion output of the `review-pr`
-skill — it always carries grades and findings for **Code Quality**, **Test Quality**,
-and **Integrity & Robustness**, plus a **Proposed Next Actions** checklist.
+**Resolve every finding** in a PR review report: fix the issue in the code, or record a
+clear, honest reason why fixing it is not worthwhile. The report is the companion output of
+the `review-pr` skill — it always carries grades and findings for **Code Quality**, **Test
+Quality**, and **Integrity & Robustness**, plus a **Proposed Next Actions** checklist.
 
-> **Invocation:** manual only. This skill runs **only** when the user types
-> `/mitigate-pr-review-findings <PASTED REPORT>`. Never trigger it automatically from
-> conversation context. The pasted report is your input — it arrives as the skill's
-> arguments.
+## Step 1: Get the Report
 
-## Step 1: Confirm You Have a Report
+Two ways this skill gets its input — handle whichever applies:
 
-The report should follow immediately after the command. If the arguments are empty or
-clearly not a review report (no grades, no findings), stop and ask the user to paste the
-report, e.g.:
+**A) A report was pasted** (typically via `/mitigate-pr-review-findings <PASTED REPORT>`).
+Use it directly. If the command was used but the arguments are empty or clearly not a
+review report (no grades, no findings), fall through to (B) rather than failing outright —
+only if that also comes up empty should you ask the user to paste one.
 
-> "Paste the PR review report after the command — I need the Code Quality / Test Quality
-> / Integrity & Robustness findings to act on."
+**B) Nothing was pasted** (e.g. the user just said "mitigate the PR review findings").
+Invoke the `pm-work-status` skill's "Find the latest review report for a work order"
+procedure:
 
-Do not proceed without one.
+1. It resolves this repo's active tracked work order (asking you to disambiguate if more
+   than one is open).
+2. It locates the latest `review_completed` event for that work order and returns the
+   Markdown file at its `report_path` — read it, that file's content **is** the report.
+3. If it reports the review was already mitigated (a newer `mitigated`/`pr_merged`/…
+   event exists), relay that one-line status to the user and ask whether to proceed anyway
+   before continuing.
+4. If no completed review exists at all (no tracked work order, or a review was requested
+   but never finished), say so and stop — suggest running `review-pr` first, or pasting a
+   report directly.
+
+Either way, once you have report text, print the parsed finding count back to the user in
+one line before moving on (e.g. "Got the review for 2045 (PR #100) — 5 findings.") so they
+know which report you're acting on.
 
 ## Step 2: Parse the Report into a Finding List
 
@@ -142,7 +152,22 @@ Present a concise mitigation summary mirroring the report's structure:
 [one line listing the gates you actually ran and their result, e.g. ✓ build · ✓ lint · ✓ tests [N/N]]
 ```
 
-Then stop. **Do not commit, push, or run the session-close workflow** unless the user
-asks — this skill mitigates findings and reports; the user decides when to ship. (If they
-do ask to wrap up, follow the project's session-completion/push workflow as described in its
+## Step 7: Log the outcome, if tracked, and recommend what's next
+
+If Step 1 took path (B), you already have the resolved work order — reuse it, don't
+re-resolve. If Step 1 took path (A) (a report was pasted), invoke `pm-work-status` now to
+resolve whether this repo has an active tracked work order (same procedure `review-pr`
+uses). Either way, if a work order resolves, log a `mitigated` event for it:
+status `READY TO MERGE`, summary one line — what got fixed vs. declined, e.g.
+`"Fixed 4/5 findings; 1 declined (out of scope, filed as ab12.0099)"`. If none resolves
+(ad hoc mitigation outside nxf tracking), skip logging.
+
+Either way, close by asking the user what to do next, with a recommendation — don't just
+stop silently. Base the recommendation on what's actually true right now (quality gates
+status, whether everything's committed, whether a PR exists yet): typically "commit, push,
+and open a PR" if none exists yet, or "merge the PR" if one exists and every finding is
+resolved or justified. State the recommendation in one line and let the user decide — **do
+not commit, push, merge, or run the session-close workflow yourself** unless they say so;
+this skill mitigates findings and reports, the user decides when to ship. (If they do ask to
+wrap up, follow the project's session-completion/push workflow as described in its
 `CLAUDE.md`.)
