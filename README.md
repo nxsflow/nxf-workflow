@@ -49,6 +49,15 @@ skills use **nexus-flow** (`nxf`) as the issue tracker.
   note to `.nxf/session-handover.md`. A bundled SessionStart hook loads that
   note into the next session's context and then clears it, so work resumes
   exactly where it left off. Self-contained — no other plugin required.
+- **remote-control-session** — Start a new `clauded`
+  (`claude --dangerously-skip-permissions --remote-control <name>`) session in
+  its own Terminal window so it shows up, controllable, in the Claude iOS app.
+  Avoids the macOS Automation permission wall by launching an executable
+  `.command` file via `open` instead of driving Terminal with `osascript`.
+  Optionally resumes an existing session with history via
+  `--resume <id> --fork-session`. Verifies the Remote Control bridge came up
+  (`bridgeSessionId` in `~/.claude/sessions/<pid>.json`) instead of assuming
+  it. macOS only.
 
 ## The `.nxf/` folder
 
