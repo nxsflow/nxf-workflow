@@ -21,6 +21,8 @@ Linux or elsewhere this skill doesn't apply — that's a documented gap, not sil
   auto-derived `<repo>-<n>` one.
 - **Resume (optional)** — an existing session ID to continue with full history. Only relevant if
   the user says "continue"/"resume"/"fortsetzen" an existing session, or names one directly.
+- **Model (optional)** — if the user names one ("mit Opus", "use Sonnet"), pass it through as
+  `--model <alias>` on the `exec` line. Omitted: the session takes the user's configured default.
 
 ## 2. Resolve the real `claude` binary path
 
@@ -51,7 +53,8 @@ EOF
 chmod +x "/tmp/nxf-remote-launch/<name>.command"
 ```
 
-Substitute the real name, project path, and claude path — no placeholders left in the file. For
+Substitute the real name, project path, and claude path — no placeholders left in the file. Add
+`--model <alias>` to the `exec` line if the user asked for a specific model. For
 a resume-with-history session, append `--resume <session-id> --fork-session` to the `exec` line.
 `--fork-session` mints a fresh session ID off the transcript, so it can't collide with a
 still-idle process running the original session.
@@ -73,7 +76,13 @@ launch_ms=$(python3 -c 'import time; print(int(time.time()*1000))')
 The whole point of this skill is the Remote Control link, so confirm it rather than declaring
 success once the window opens. Poll `~/.claude/sessions/*.json` for a record with the matching
 `cwd` and a `startedAt` at or after `launch_ms` (match on `cwd`, **not** `name` — see the caveat
-below):
+below).
+
+**Poll for the BRIDGE, not merely for the record.** The session file is written first and gains
+its `bridgeSessionId` a moment later. A loop that returns on the first `cwd` match will report
+"not bridged" for a session that bridges a fraction of a second afterwards — observed live on
+2026-08-07, where the record arrived without the field and carried it ~5s later. That false
+negative is the failure this step exists to prevent, so keep polling until the field appears:
 
 ```bash
 python3 - "<project-path>" "$launch_ms" <<'PY'
@@ -81,43 +90,65 @@ import glob, json, os, sys, time
 
 cwd, launch_ms = sys.argv[1], int(sys.argv[2])
 sessions_dir = os.path.expanduser("~/.claude/sessions")
+found = None
 
-for _ in range(15):
+for _ in range(30):
     for path in glob.glob(os.path.join(sessions_dir, "*.json")):
         try:
             rec = json.load(open(path))
         except Exception:
             continue
         if rec.get("cwd") == cwd and rec.get("startedAt", 0) >= launch_ms:
-            print(json.dumps(rec))
-            sys.exit(0)
+            found = rec                      # remember it, but keep waiting
+            if rec.get("bridgeSessionId"):   # …for THIS
+                print(json.dumps(rec, indent=2))
+                sys.exit(0)
     time.sleep(1)
+
+print(json.dumps(found, indent=2) if found else "no session record for this cwd + launch time")
 sys.exit(1)
 PY
 ```
 
 Then act on the result:
 
-- **Found, `bridgeSessionId` non-null** → the Remote Control link is live; the session will show
-  up in the iOS app. Report the session's *actual* `name` (see caveat below), `sessionId`, `pid`,
-  `bridgeSessionId`.
-- **Found, `bridgeSessionId` null** → the process started but hasn't bridged yet. Check
-  `~/.claude/daemon.status.json` (is `supervisorPid` present and recent?) and the tail of
-  `~/.claude/daemon.log` for errors; report what you find and don't claim success.
-- **Nothing found after ~15s** → the `.command` launch didn't produce a session at all. Re-check
-  the written file for a leftover placeholder or wrong claude path, and check the daemon log the
-  same way.
+- **Exit 0** → the Remote Control link is live. Report the requested name (see the caveat below —
+  the record's own `name` field is not what the app shows), `sessionId`, `pid`, `bridgeSessionId`.
+- **Exit 1 with a record printed** → the process started but never bridged in 30s. Check whether
+  it is still alive (`ps -p <pid>`), then look at the Terminal window the launcher opened — a
+  startup failure (wrong claude path, an auth prompt, a bad `--resume` id) is printed *there* and
+  nowhere else. Report what you find; don't claim success.
+- **Exit 1 with no record** → the `.command` launch produced no session at all. Re-read the
+  written file for a leftover placeholder or a wrong claude path, and check the Terminal window.
 
-**Caveat, confirmed by testing (not just reading `--help`):** for a **fresh** (non-resumed)
-launch, the name passed to `--remote-control <name>` does not reliably land in the session
-record's `name` field — it can stay on the auto-derived `<repo>-<n>` form
-(`"nameSource":"derived"`) even though the bridge itself comes up fine and the CLI arguments were
-parsed correctly (no stray text leaks into the first prompt). A `--resume <id> --fork-session`
-launch **does** reliably keep the passed name. Don't promise the user their exact requested name
-will show up in the app for a fresh session — read back and report whatever `name` actually
-landed in the session file.
+**Do not consult `~/.claude/daemon.status.json` or `~/.claude/daemon.log` for this.** Earlier
+revisions of this skill did. As of CLI 2.1.224 those are vestigial — the status file does not
+exist at all and the log's last line can be weeks old on a machine whose bridge works fine.
+Reading them yields a confident "bridge is dead" for a perfectly live session. The session record
+is the only authority.
+
+**Reading a record back later:** the files in `~/.claude/sessions/` are named `<pid>.json`, not
+`<sessionId>.json`. Globbing (as above) is safe; constructing a path from the session id is not —
+it silently `FileNotFoundError`s and reads as "the session vanished".
+
+**Caveat about `name` — do NOT report it as a problem.** On a fresh (non-resumed) launch the
+session record's `name` often stays on the auto-derived `<repo>-<n>` form
+(`"nameSource":"derived"`) rather than the name passed to `--remote-control`. **This is a
+local-bookkeeping detail, not a defect, and the user never sees it:** the iOS app shows the name
+that was passed, every time — confirmed by the owner on 2026-08-07 against the app itself, after
+this skill had repeatedly claimed otherwise.
+
+So the session record is authoritative for the *bridge* and useless for the *name*. Match on
+`cwd` (as step 5 does), never on `name`. And never tell the user their requested name "didn't
+land" or that they should look for the derived one in the app — that warning is wrong and it
+fires on every single launch.
 
 ## 6. Report
 
-One short summary: session name, session ID, PID, bridge status (live / pending / failed), and
-— if this was a `--resume --fork-session` launch — which prior session ID it was forked from.
+One short summary: the name the user asked for, session ID, PID, bridge status (live / pending /
+failed), and — if this was a `--resume --fork-session` launch — which prior session ID it was
+forked from.
+
+Report the requested name plainly; the app will show it. Mention the record's derived `name` only
+if the user is debugging the session files themselves — unprompted, it is noise that reads as a
+warning.
