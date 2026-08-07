@@ -1,7 +1,7 @@
 {
 	"name": "nxf-workflow",
 	"description": "NexusFlow development-loop skills: plan the next task, review the PR, mitigate the findings, and report to the PM. The review skills are stack-agnostic; they use nexus-flow (nxf) as the issue tracker.",
-	"version": "0.4.0",
+	"version": "0.4.1",
 	"author": {
 		"name": "NexusFlow"
 	},
