@@ -120,7 +120,7 @@ the brief around the chosen option.
 
 However, lean towards deciding it by yourself by diving deeper on the forks available.
 
-## Step 4: Write the brief and reply
+## Step 4: Write the brief
 
 Write the full brief to a dated Markdown file in the **target repo** resolved above — do
 **not** render it into the chat.
@@ -200,12 +200,71 @@ print(json.dumps({
 Always append — don't check for an existing entry first; the registry is append-only and
 `pm-project-status` dedups on read.
 
+## Step 5: Reflect the report on the coordinator board
+
+Whenever you processed a PM session report, don't stop at scoping the next task: also keep the
+**product-line epics on the coordinator board** current, so that board keeps reflecting what the
+products can actually do. This one step runs on **this coordinator session's own board** — the
+repo this skill is being run from, the same root as the tracked-repos registry above (today
+`/Users/ckoch/Development/nxsflow/nxsflow-orchestrator`, ticket prefix `47jy`) — **not** the
+target repo the brief was written to.
+
+Be clear about why this is manual: **there are no cross-repo dependencies in the tracker.** A
+coordinator-board item cannot point at a product-board ticket and be told when it moves, so
+carrying the report over by hand is a deliberate workaround, not a nice solution. Keep it to
+notes and it stays harmless.
+
+1. **Find the product-line epic of the repo the report came from.** Run `nxf list --json` on the
+   coordinator board and pick the `epic` (P4) whose **title names that repo's product** — match
+   on the name, not on the directory string (the repo `manufakt-io` reads "manufakt.io" in the
+   title). Never guess. There is one per product and further ones are still being added, so **if
+   none matches this repo, skip the rest of this step** and mention it in the reply (Step 6).
+2. **Read its feature-set children.** The children carry `belongs_to: <epic-id>` in
+   `nxf list --json`; they are `feature` items phrased as sentences a user would understand
+   ("I can …"). Read each child's **description** (`nxf show <id>`) — that is where the **product
+   board's ticket ids** belonging to that feature set are listed.
+3. **Match the report against them.** For every item the report reports as closed or moved
+   forward, work out which feature set it belongs to, via those ids.
+4. **Record the outcome as a note** — `nxf note add <id> -`, body from stdin. Put it on the
+   feature set concerned; if the report touches several, put one note on the product-line epic
+   instead. **Never change a description and never create new children** — a note is the only
+   write this step makes.
+5. **Record new themes too.** If the report surfaces something that matches no ticket on the
+   product board at all, note that as well — on the closest feature set, or on the product-line
+   epic if it fits none of them.
+6. **Never close a feature set yourself.** If the report would fully satisfy one, say so in the
+   note and mention it in the reply (Step 6). A feature set is done once a human can use the
+   thing; calling that is the owner's decision.
+
+**Two constraints that have already gone wrong:**
+
+- **One Bash call per target repo — never a `cd` chain across repos.** A `cd` at the start of a
+  compound command applies to the *whole* chain, so a write meant for the coordinator board lands
+  in the target repo's `.nxs`, or the other way round. Give every coordinator-board write its own
+  call, separate from anything touching the target repo:
+
+  ```bash
+  (cd "<coordinator-repo-root>" && nxf note add <id> -) <<'EOF'
+  <note body>
+  EOF
+  ```
+
+- **The product-line epic never gets a blocker and never a defer date.** Parenthood is gating in
+  the tracker: a blocked parent pulls every one of its children out of the ready lists and hides
+  the whole product view. Nothing in this step ever sets one.
+
+## Step 6: Reply to the caller
+
 After writing the file, reply to the caller with **exactly two lines** — nothing else:
 
 ```
 <One sentence: chosen item id(s) + one-sentence summary of the task>
 Brief: <absolute path to the file just written>
 ```
+
+If Step 5 left something to flag — no product-line epic exists for this repo, or a feature set
+now looks fully satisfied — append it to the **first** line as a short trailing clause
+(`… — note: <flag>`). It never gets a line of its own: the reply is two lines, always.
 
 The user copies that path and pastes it into a fresh session opened in the target repo, to
 hand the work off. That fresh session's first action on the brief is its own `intake` event
@@ -228,5 +287,10 @@ Before writing the file, self-check:
   for) — not defaulted to this session's own directory — and every `nxf` command in Step 1
   ran with that repo as its working directory, not this session's own.
 - **Registered?** The target repo was appended to this session's `.nxf/tracked-repos.jsonl`.
+- **Coordinator board caught up?** If a PM report was processed: its repo's product-line epic was
+  found on the coordinator board and the affected feature sets — or the epic itself, when several
+  are touched — carry a fresh note, new themes included; or no such epic exists yet and the reply
+  says so. Notes only: no description edited, no child created, no blocker or defer date on the
+  epic, and no feature set closed.
 - **Two-line reply?** The chat response is exactly the summary line + the `Brief: <path>`
   line — the full brief lives only in the file.
