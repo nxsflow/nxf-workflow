@@ -45,6 +45,14 @@ skills use **nexus-flow** (`nxf`) as the issue tracker.
   renders one concise cross-repo status summary in the chat. Use when asking
   about the state of the projects worked on recently. Also runnable manually
   via `/pm-project-status`.
+- **pm-cycle-status** — Where does this repo stand in the loop? Reads only the
+  presence and filesystem timestamps of `.nxf/next-task/`, `.nxf/review/` and
+  `.nxf/session-report/` and answers in two to four lines whether the newest
+  task brief has already been reviewed and reported — in the language the
+  question was asked in, with local times (the filenames mix local time and
+  UTC, so the filesystem timestamp is the authority). No file written, no
+  report contents, this repo only. Also runnable manually via
+  `/pm-cycle-status`.
 - **session-handover** — When you wrap up a session, write a short handover
   note to `.nxf/session-handover.md`. A bundled SessionStart hook loads that
   note into the next session's context and then clears it, so work resumes
