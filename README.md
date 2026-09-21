@@ -63,7 +63,12 @@ skills use **nexus-flow** (`nxf`) as the issue tracker.
   Avoids the macOS Automation permission wall by launching an executable
   `.command` file via `open` instead of driving Terminal with `osascript`.
   Optionally resumes an existing session with history via
-  `--resume <id> --fork-session`. Verifies the Remote Control bridge came up
+  `--resume <id> --fork-session`, and can hand the new session a first task as
+  its opening prompt. Marks the project folder as trusted in `~/.claude.json`
+  first (an unwatched trust dialog would hold the session), and strips the
+  launching session's Claude Code markers from the new window's environment so
+  the new session is not taken for a child — which would save no transcript and
+  write no session record. Verifies the Remote Control bridge came up
   (`bridgeSessionId` in `~/.claude/sessions/<pid>.json`) instead of assuming
   it. macOS only.
 
