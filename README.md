@@ -53,7 +53,8 @@ skills use **nexus-flow** (`nxf`) as the issue tracker.
   UTC, so the filesystem timestamp is the authority). No file written, no
   report contents, this repo only. Also runnable manually via
   `/pm-cycle-status`.
-- **session-handover** — When you wrap up a session, write a short handover
+- **session-handover** — Manual only (`/session-handover`, never invoked by
+  the agent itself): right before you end a session, write a short handover
   note to `.nxf/session-handover.md`. A bundled SessionStart hook loads that
   note into the next session's context and then clears it, so work resumes
   exactly where it left off. Self-contained — no other plugin required.

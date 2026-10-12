@@ -1,6 +1,7 @@
 ---
 name: session-handover
-description: Use when the user is ending a Claude Code session — explicitly or implicitly. Triggers on phrases like "end of day", "goodbye", "see you tomorrow", "shutting down", "going to sleep", "closing the laptop", "wrap up", "save state", "take a break", or when the user indicates they'll resume later (after reboot, on a different machine, tomorrow). Writes a handover note so the next session continues exactly where this one left off.
+description: Write a handover note to .nxf/session-handover.md so the NEXT session continues where this one left off. Manual only - run it via /session-handover right before you end a session; a running session gains nothing from it.
+disable-model-invocation: true
 allowed-tools: Write
 ---
 
